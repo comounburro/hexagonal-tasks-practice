@@ -1,0 +1,13 @@
+# Compiled output
+bin/
+*.class
+
+# CodeGraph local index
+.codegraph/
+
+# Continue / editor tooling
+.continue/
+
+# OS files
+.DS_Store
+Thumbs.db
