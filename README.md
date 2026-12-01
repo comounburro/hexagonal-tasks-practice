@@ -122,6 +122,24 @@ javac -d bin @sources.txt
 java -cp bin App list
 ```
 
+### Windows executable
+
+`build-windows.bat` compiles the project and packages it with `jpackage` into a
+self-contained Windows application that bundles its own Java runtime, so the
+target machine does not need Java installed.
+
+```bat
+build-windows.bat
+```
+
+This produces:
+
+- `dist\tasks\tasks.exe` — the executable (keep it next to the `app\` and
+  `runtime\` folders)
+- `dist\tasks-windows.zip` — the same folder zipped for distribution
+
+Requires a full JDK 17+ (for `javac`, `jar`, and `jpackage`).
+
 ## Current limitations
 
 - Storage is in-memory only; data is lost when the process exits.

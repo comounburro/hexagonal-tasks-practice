@@ -1,6 +1,8 @@
 # Compiled output
 bin/
 *.class
+build/
+dist/
 
 # CodeGraph local index
 .codegraph/
