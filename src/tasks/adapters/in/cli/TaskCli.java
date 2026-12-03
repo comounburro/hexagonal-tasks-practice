@@ -8,7 +8,7 @@ import tasks.application.ports.in.ForRetrievingTasks;
 import tasks.domain.Task;
 
 public final class TaskCli {
-    private static String USAGE = """
+    private static final String USAGE = """
             Usage:
                 tasks create <title> [description]      Creates a new task
                 tasks list                              Lists all tasks created
@@ -17,14 +17,14 @@ public final class TaskCli {
             """;
 
     private final ForCreatingTasks createTasks;
-    private final ForRetrievingTasks retreiveTasks;
+    private final ForRetrievingTasks retrieveTasks;
     private final PrintStream err;
     private final PrintStream out;
 
     public TaskCli(ForCreatingTasks createTask,
             ForRetrievingTasks retrieveTasks, PrintStream out, PrintStream err) {
         this.createTasks = createTask;
-        this.retreiveTasks = retrieveTasks;
+        this.retrieveTasks = retrieveTasks;
         this.out = out;
         this.err = err;
     }
@@ -39,7 +39,13 @@ public final class TaskCli {
             return switch (args[0]) {
                 case "create" -> create(args);
                 case "list" -> list();
-                case "get" -> get(args[1]);
+                case "get" -> {
+                    if (args.length < 2) {
+                        err.println("get requires an id");
+                        yield ErrorCodes.INPUT_ERROR.getCode();
+                    }
+                    yield get(args[1]);
+                }
                 case "help", "-h", "--help" -> {
                     printUsage();
                     yield 0;
@@ -57,16 +63,17 @@ public final class TaskCli {
     }
 
     private int get(String id) {
-        var task = retreiveTasks.findById(UUID.fromString(id));
+        var task = retrieveTasks.findById(UUID.fromString(id));
         if (task.isPresent()) {
             out.println(format(task.get()));
-        } else
+        } else {
             out.println("Task not found.");
+        }
         return 0;
     }
 
     private int list() {
-        var tasks = retreiveTasks.findAll();
+        var tasks = retrieveTasks.findAll();
         if (tasks.isEmpty()) {
             out.println("No tasks.");
             return 0;
@@ -80,7 +87,7 @@ public final class TaskCli {
     private int create(String[] args) {
         if (args.length < 2) {
             err.println("create requires a title");
-            return ErrorCodes.DOMAIN_ERROR.getCode();
+            return ErrorCodes.INPUT_ERROR.getCode();
         }
         var description = args.length > 2 ? args[2] : null;
         var task = createTasks.createTask(args[1], description);
