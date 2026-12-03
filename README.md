@@ -2,10 +2,12 @@
 
 A small task-management CLI built as a learning project for **Hexagonal
 Architecture** (ports and adapters). Tasks are created and read through a
-command-line interface, with an in-memory store behind a driven port.
+command-line interface. Storage is SQLite by default, with an in-memory adapter
+available for experiments and tests.
 
-There are no external dependencies and no build tool: it is plain Java,
-compiled with `javac` or run from VS Code.
+The only external dependency is the SQLite JDBC driver in `lib/`. There is
+still no build tool: the project is plain Java, compiled with `javac` or run
+from VS Code.
 
 ## What it does
 
@@ -21,10 +23,35 @@ The CLI exposes the current use cases:
 Example:
 
 ```bash
-java -cp bin App create "Buy milk" "2% milk"
-java -cp bin App list
-java -cp bin App get 3f2b1c4e-...
+java -cp "bin:lib/*" App create "Buy milk" "2% milk"
+java -cp "bin:lib/*" App list
+java -cp "bin:lib/*" App get 3f2b1c4e-...
 ```
+
+## Storage
+
+By default, the CLI stores tasks in `tasks.db` in the current directory. The
+schema is created automatically on first use.
+
+| Environment variable | Default | Meaning |
+| --- | --- | --- |
+| `TASKS_STORAGE` | `sqlite` | `sqlite` or `memory` |
+| `TASKS_DB` | `tasks.db` | SQLite database file path |
+
+Examples:
+
+```bash
+# SQLite (default)
+java -cp "bin:lib/*" App create "Buy milk" "2% milk"
+
+# In-memory ConcurrentHashMap adapter
+TASKS_STORAGE=memory java -cp "bin:lib/*" App list
+
+# A different SQLite file
+TASKS_DB=/tmp/tasks.db java -cp "bin:lib/*" App list
+```
+
+On Windows, replace `bin:lib/*` with `bin;lib\*` and set variables with `set`.
 
 ## Architecture
 
@@ -35,11 +62,11 @@ on nothing.**
 ```
                  calls                         implements
   ┌──────────────┐        ┌──────────────────┐        ┌────────────────────────┐
-  │ CLI adapter  │───────▶│  Input ports     │        │ InMemoryTaskRepository │
-  │ (driving)    │        │  (For...)        │        │ (driven adapter)       │
-  └──────────────┘        │       ▲          │        └───────────▲────────────┘
-                          │       │ implements│                    │ implements
-                          │  Use cases        │                    │
+  │ CLI adapter  │───────▶│  Input ports     │        │ SqliteTaskRepository   │
+  │ (driving)    │        │  (For...)        │        │ InMemoryTaskRepository │
+  └──────────────┘        │       ▲          │        │ (driven adapters)      │
+                          │       │ implements│        └───────────▲────────────┘
+                          │  Use cases        │                    │ implements
                           │       │ uses      │                    │
                           │  Output ports ────┼────────────────────┘
                           │  (For...)         │
@@ -56,8 +83,9 @@ on nothing.**
   ports. They own the flow, not the rules.
 - **Output ports** (`application/ports/out`): what the application needs from
   the outside (here, saving and finding tasks).
-- **Driven adapter** (`adapters/out/persistence`): implements output ports.
-  Currently an in-memory `ConcurrentHashMap`; no database yet.
+- **Driven adapters** (`adapters/out/persistence`): implement the output ports.
+  SQLite is the default; the in-memory `ConcurrentHashMap` adapter remains
+  available for experiments and tests.
 - **Domain** (`domain/Task`): the entity and its invariants.
 
 ## Project structure
@@ -82,6 +110,14 @@ src/
       in/cli/TaskCli.java          driving adapter
       out/persistence/
         InMemoryTaskRepository.java driven adapter
+        SqliteTaskRepository.java   driven adapter
+        exceptions/
+          TaskPersistenceException.java
+lib/
+  sqlite-jdbc-3.54.1.0.jar         JDBC driver (runtime dependency)
+test/
+  tasks/adapters/out/persistence/
+    SqliteTaskRepositorySmokeTest.java
 ```
 
 ## Domain rules
@@ -100,7 +136,8 @@ Identity is the `id`: `equals`/`hashCode` are based on it.
 ### VS Code
 
 Open the folder and run `App` using the Java extension. Output classes go to
-`bin/` as configured in `.vscode/settings.json`.
+`bin/` as configured in `.vscode/settings.json`, and the SQLite driver in
+`lib/` is already on the project classpath.
 
 ### Command line
 
@@ -108,25 +145,43 @@ Requires Java 17+.
 
 ```bash
 # compile everything into bin/
-javac -d bin $(find src -name "*.java")
+javac -cp "lib/*" -d bin $(find src -name "*.java")
 
 # run
-java -cp bin App list
+java -cp "bin:lib/*" App list
 ```
 
 On Windows without a bash shell, compile with:
 
 ```bat
 dir /s /b src\*.java > sources.txt
-javac -d bin @sources.txt
-java -cp bin App list
+javac -cp "lib\*" -d bin @sources.txt
+java -cp "bin;lib\*" App list
 ```
+
+On JDK 24+, the SQLite driver may print a native-access warning. If your JDK
+supports it (JDK 22+), add `--enable-native-access=ALL-UNNAMED` to the `java`
+command to silence it.
+
+### Tests
+
+The smoke test uses an in-memory SQLite database and does not touch `tasks.db`:
+
+```bash
+javac -cp "bin:lib/*" -d bin-test \
+  test/tasks/adapters/out/persistence/SqliteTaskRepositorySmokeTest.java
+java -cp "bin:bin-test:lib/*" \
+  tasks.adapters.out.persistence.SqliteTaskRepositorySmokeTest
+```
+
+On Windows, use `;` as the classpath separator.
 
 ### Windows executable
 
 `build-windows.bat` compiles the project and packages it with `jpackage` into a
 self-contained Windows application that bundles its own Java runtime, so the
-target machine does not need Java installed.
+target machine does not need Java installed. The script also copies the SQLite
+driver into the packaged app and adds it to the manifest classpath.
 
 ```bat
 build-windows.bat
@@ -142,13 +197,15 @@ Requires a full JDK 17+ (for `javac`, `jar`, and `jpackage`).
 
 ## Current limitations
 
-- Storage is in-memory only; data is lost when the process exits.
+- The SQLite repository holds a single JDBC connection and is not thread-safe.
+  The CLI is single-threaded, so this is sufficient for now.
+- Schema creation uses `CREATE TABLE IF NOT EXISTS`; there are no migrations.
 - Only create and read use cases exist; update and delete are not implemented.
-- There are no automated tests yet.
+- Tests are a small main-based smoke test, not a full test suite.
 
 ## Possible next steps
 
 - Add `ForUpdatingTasks` / `ForDeletingTasks` input ports and use cases.
-- Add a persistent driven adapter (e.g. file or JDBC) behind the existing
-  output ports.
-- Add tests for the domain and use cases.
+- Add migrations (Flyway/Liquibase) or a versioned schema.
+- Add JUnit tests for the domain, use cases, and adapters.
+- Consider Maven or Gradle if the project grows beyond a learning exercise.
