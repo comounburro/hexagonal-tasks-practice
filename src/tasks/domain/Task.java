@@ -74,9 +74,4 @@ public final class Task {
     public int hashCode() {
         return id.hashCode();
     }
-
-    // @Override
-    // public String toString() {
-
-    // }
 }
