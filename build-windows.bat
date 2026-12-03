@@ -12,6 +12,11 @@ if not defined JAVA_HOME (
     exit /b 1
 )
 
+if not exist "lib\sqlite-jdbc-3.54.1.0.jar" (
+    echo ERROR: lib\sqlite-jdbc-3.54.1.0.jar was not found.
+    exit /b 1
+)
+
 if not exist "%JAVA_HOME%\bin\jpackage.exe" (
     echo ERROR: jpackage was not found in "%JAVA_HOME%\bin".
     echo A full JDK 17 or newer is required.
@@ -26,11 +31,13 @@ mkdir build\classes
 
 echo Compiling...
 dir /s /b src\*.java > build\sources.txt
-"%JAVA_HOME%\bin\javac.exe" -d build\classes @build\sources.txt
+"%JAVA_HOME%\bin\javac.exe" -cp "lib\*" -d build\classes @build\sources.txt
 if errorlevel 1 exit /b 1
 
 echo Building jar...
+copy /Y lib\sqlite-jdbc-3.54.1.0.jar build\ >nul
 > build\MANIFEST.MF echo Main-Class: App
+>> build\MANIFEST.MF echo Class-Path: sqlite-jdbc-3.54.1.0.jar
 "%JAVA_HOME%\bin\jar.exe" --create --file build\tasks.jar --manifest build\MANIFEST.MF -C build\classes .
 if errorlevel 1 exit /b 1
 
