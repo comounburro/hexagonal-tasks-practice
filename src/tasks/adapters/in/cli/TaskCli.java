@@ -9,12 +9,12 @@ import tasks.domain.Task;
 
 public final class TaskCli {
     private static String USAGE = """
-    Usage:
-        tasks create <title> [description]      Creates a new task
-        tasks list                              Lists all tasks created
-        tasks get <id>                          Get a task by ID
-        tasks [help, -h, --help]                Show this help
-    """;
+            Usage:
+                tasks create <title> [description]      Creates a new task
+                tasks list                              Lists all tasks created
+                tasks get <id>                          Get a task by ID
+                tasks [help, -h, --help]                Show this help
+            """;
 
     private final ForCreatingTasks createTasks;
     private final ForRetrievingTasks retreiveTasks;
@@ -28,7 +28,7 @@ public final class TaskCli {
         this.out = out;
         this.err = err;
     }
-    
+
     public int run(String[] args) {
         if (args.length == 0) {
             printUsage();
@@ -36,11 +36,14 @@ public final class TaskCli {
         }
 
         try {
-            return switch(args[0]) {
+            return switch (args[0]) {
                 case "create" -> create(args);
                 case "list" -> list();
                 case "get" -> get(args[1]);
-                case "help", "-h", "--help" -> { printUsage(); yield 0; }
+                case "help", "-h", "--help" -> {
+                    printUsage();
+                    yield 0;
+                }
                 default -> {
                     err.println("Unknown command: " + args[0]);
                     printUsage();
@@ -55,7 +58,10 @@ public final class TaskCli {
 
     private int get(String id) {
         var task = retreiveTasks.findById(UUID.fromString(id));
-        if (task.isPresent()) { out.println(format(task.get())); } else out.println("Task not found."); 
+        if (task.isPresent()) {
+            out.println(format(task.get()));
+        } else
+            out.println("Task not found.");
         return 0;
     }
 
@@ -87,7 +93,7 @@ public final class TaskCli {
     }
 
     private String format(Task task) {
-        return "%s %s %s".formatted(
+        return "%s | %s | %s".formatted(
                 task.getId(), task.getTitle(),
                 task.getDescription() == null ? "" : task.getDescription());
     }
@@ -95,9 +101,9 @@ public final class TaskCli {
     private enum ErrorCodes {
         INPUT_ERROR(1),
         DOMAIN_ERROR(2);
-        
+
         private final int code;
-        
+
         ErrorCodes(int code) {
             this.code = code;
         }
