@@ -15,7 +15,7 @@ public final class Task {
         this.description = validateDescription(description);
     }
 
-    //#region Builders
+    // #region Builders
     public static Task createTask(String title, String description) {
         var taskId = UUID.randomUUID();
         return new Task(taskId, title, description);
@@ -24,19 +24,19 @@ public final class Task {
     public static Task reconstitute(UUID id, String title, String description) {
         return new Task(id, title, description);
     }
-    //#endregion
+    // #endregion
 
-    //#region Domain methods
+    // #region Domain methods
     public void rename(String renamedTitle) {
-        this.title = validateTitle(title);
+        this.title = validateTitle(renamedTitle);
     }
 
     public void changeDescription(String newDescription) {
         this.description = validateDescription(newDescription);
     }
-    //#endregion
+    // #endregion
 
-    //#region Getters
+    // #region Getters
     public UUID getId() {
         return id;
     }
@@ -48,8 +48,7 @@ public final class Task {
     public String getDescription() {
         return description;
     }
-    //#endregion
-
+    // #endregion
 
     private static String validateTitle(String title) {
         if (title == null || title.isBlank()) {
@@ -60,7 +59,8 @@ public final class Task {
 
     private static String validateDescription(String description) {
         if (description != null && description.length() > MAX_DESCRIPTION_LENGTH) {
-            throw new IllegalArgumentException("Description length should not exceed " + MAX_DESCRIPTION_LENGTH + " characters.");
+            throw new IllegalArgumentException(
+                    "Description length should not exceed " + MAX_DESCRIPTION_LENGTH + " characters.");
         }
         return description;
     }
@@ -74,4 +74,9 @@ public final class Task {
     public int hashCode() {
         return id.hashCode();
     }
+
+    // @Override
+    // public String toString() {
+
+    // }
 }
