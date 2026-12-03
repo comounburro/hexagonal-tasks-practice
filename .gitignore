@@ -13,3 +13,8 @@ dist/
 # OS files
 .DS_Store
 Thumbs.db
+
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
