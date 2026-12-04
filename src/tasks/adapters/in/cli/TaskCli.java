@@ -3,7 +3,9 @@ package tasks.adapters.in.cli;
 import java.io.PrintStream;
 import java.util.UUID;
 
+import tasks.application.exceptions.TaskNotFound;
 import tasks.application.ports.in.ForCreatingTasks;
+import tasks.application.ports.in.ForRemovingTasks;
 import tasks.application.ports.in.ForRetrievingTasks;
 import tasks.domain.Task;
 
@@ -13,18 +15,21 @@ public final class TaskCli {
                 tasks create <title> [description]      Creates a new task
                 tasks list                              Lists all tasks created
                 tasks get <id>                          Get a task by ID
+                tasks delete <id>                       Delete a task by ID
                 tasks [help, -h, --help]                Show this help
             """;
 
     private final ForCreatingTasks createTasks;
     private final ForRetrievingTasks retrieveTasks;
+    private final ForRemovingTasks deleteTasks;
     private final PrintStream err;
     private final PrintStream out;
 
     public TaskCli(ForCreatingTasks createTask,
-            ForRetrievingTasks retrieveTasks, PrintStream out, PrintStream err) {
+            ForRetrievingTasks retrieveTasks, ForRemovingTasks deleteTasks, PrintStream out, PrintStream err) {
         this.createTasks = createTask;
         this.retrieveTasks = retrieveTasks;
+        this.deleteTasks = deleteTasks;
         this.out = out;
         this.err = err;
     }
@@ -46,6 +51,13 @@ public final class TaskCli {
                     }
                     yield get(args[1]);
                 }
+                case "delete" -> {
+                    if (args.length < 2) {
+                        err.println("delete requires an id");
+                        yield ErrorCodes.INPUT_ERROR.getCode();
+                    }
+                    yield delete(args[1]);
+                }
                 case "help", "-h", "--help" -> {
                     printUsage();
                     yield 0;
@@ -59,7 +71,15 @@ public final class TaskCli {
         } catch (IllegalArgumentException e) {
             err.println("Error: " + e.getMessage());
             return ErrorCodes.DOMAIN_ERROR.getCode();
+        } catch (TaskNotFound e) {
+            err.println(e.getMessage());
+            return ErrorCodes.INPUT_ERROR.getCode();
         }
+    }
+
+    private int delete(String id) {
+        deleteTasks.deleteById(UUID.fromString(id));
+        return 0;
     }
 
     private int get(String id) {

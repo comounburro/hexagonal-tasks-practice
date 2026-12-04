@@ -10,11 +10,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 import tasks.adapters.out.persistence.exceptions.TaskPersistenceException;
+import tasks.application.ports.out.ForDeletingTasks;
 import tasks.application.ports.out.ForFindingTasks;
 import tasks.application.ports.out.ForSavingTasks;
 import tasks.domain.Task;
 
-public final class SqliteTaskRepository implements ForSavingTasks, ForFindingTasks, AutoCloseable {
+public final class SqliteTaskRepository
+        implements ForSavingTasks, ForFindingTasks, ForDeletingTasks, AutoCloseable {
 
     private static final String CREATE_TABLE = """
             CREATE TABLE IF NOT EXISTS tasks (
@@ -38,6 +40,11 @@ public final class SqliteTaskRepository implements ForSavingTasks, ForFindingTas
             ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 description = excluded.description
+            """;
+
+    private static final String DELETE_BY_ID = """
+            DELETE FROM tasks
+            WHERE id = ?
             """;
 
     private final Connection connection;
@@ -84,6 +91,18 @@ public final class SqliteTaskRepository implements ForSavingTasks, ForFindingTas
             return List.copyOf(tasks);
         } catch (SQLException e) {
             throw new TaskPersistenceException("Could not find all tasks", e);
+        }
+    }
+
+    @Override
+    public boolean deleteById(UUID id) {
+        try {
+            try (var statement = connection.prepareStatement(DELETE_BY_ID)) {
+                statement.setString(1, id.toString());
+                return statement.executeUpdate() > 0;
+            }
+        } catch (SQLException e) {
+            throw new TaskPersistenceException("Could not delete task", e);
         }
     }
 

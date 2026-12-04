@@ -22,6 +22,10 @@ public final class SqliteTaskRepositorySmokeTest {
             check(reloaded.getTitle().equals("Buy oat milk"), "upsert updates the title");
             check(reloaded.getDescription() == null, "null description round-trips");
             check(repository.findAll().size() == 1, "upsert does not duplicate the task");
+
+            check(repository.deleteById(task.getId()), "existing task get's deleted");
+            check(!repository.deleteById(task.getId()), "second delete reports nothing deleted");
+            check(repository.findById(task.getId()).isEmpty(), "task is gone after deletion");
         }
 
         System.out.println("SqliteTaskRepository smoke test passed");
