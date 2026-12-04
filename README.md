@@ -1,9 +1,9 @@
 # Tasks
 
 A small task-management CLI built as a learning project for **Hexagonal
-Architecture** (ports and adapters). Tasks are created and read through a
-command-line interface. Storage is SQLite by default, with an in-memory adapter
-available for experiments and tests.
+Architecture** (ports and adapters). Tasks are created, read, and deleted
+through a command-line interface. Storage is SQLite by default, with an
+in-memory adapter available for experiments and tests.
 
 The only external dependency is the SQLite JDBC driver in `lib/`. There is
 still no build tool: the project is plain Java, compiled with `javac` or run
@@ -18,6 +18,7 @@ The CLI exposes the current use cases:
 | `tasks create <title> [description]` | Create a task and print it |
 | `tasks list` | List all tasks |
 | `tasks get <id>` | Print a single task by its UUID |
+| `tasks delete <id>` | Delete a task by its UUID |
 | `tasks help` / `-h` / `--help` | Show usage |
 
 Example:
@@ -26,7 +27,11 @@ Example:
 java -cp "bin:lib/*" App create "Buy milk" "2% milk"
 java -cp "bin:lib/*" App list
 java -cp "bin:lib/*" App get 3f2b1c4e-...
+java -cp "bin:lib/*" App delete 3f2b1c4e-...
 ```
+
+`get` prints `Task not found.` for an unknown id. `delete` reports an error and
+exits with code `1` when the id does not exist.
 
 ## Storage
 
@@ -80,9 +85,10 @@ on nothing.**
 - **Input ports** (`application/ports/in`): the use-case contracts the outside
   world can call.
 - **Use cases** (`application/usecases`): orchestrate the domain and driven
-  ports. They own the flow, not the rules.
+  ports. They own the flow, not the rules. Deleting a missing task raises
+  `TaskNotFound`.
 - **Output ports** (`application/ports/out`): what the application needs from
-  the outside (here, saving and finding tasks).
+  the outside (here, saving, finding, and deleting tasks).
 - **Driven adapters** (`adapters/out/persistence`): implement the output ports.
   SQLite is the default; the in-memory `ConcurrentHashMap` adapter remains
   available for experiments and tests.
@@ -99,13 +105,18 @@ src/
     application/
       ports/in/
         ForCreatingTasks.java
+        ForRemovingTasks.java
         ForRetrievingTasks.java
       ports/out/
+        ForDeletingTasks.java
         ForSavingTasks.java
         ForFindingTasks.java
       usecases/
         CreateTaskUseCase.java
+        DeleteTasksUseCase.java
         ReadingTasksUseCase.java
+      exceptions/
+        TaskNotFound.java
     adapters/
       in/cli/TaskCli.java          driving adapter
       out/persistence/
@@ -200,12 +211,12 @@ Requires a full JDK 17+ (for `javac`, `jar`, and `jpackage`).
 - The SQLite repository holds a single JDBC connection and is not thread-safe.
   The CLI is single-threaded, so this is sufficient for now.
 - Schema creation uses `CREATE TABLE IF NOT EXISTS`; there are no migrations.
-- Only create and read use cases exist; update and delete are not implemented.
+- Only create, read, and delete use cases exist; update is not implemented.
 - Tests are a small main-based smoke test, not a full test suite.
 
 ## Possible next steps
 
-- Add `ForUpdatingTasks` / `ForDeletingTasks` input ports and use cases.
+- Add a `ForUpdatingTasks` input port and update use case.
 - Add migrations (Flyway/Liquibase) or a versioned schema.
 - Add JUnit tests for the domain, use cases, and adapters.
 - Consider Maven or Gradle if the project grows beyond a learning exercise.
