@@ -4,12 +4,17 @@ bin-test/
 *.class
 build/
 dist/
+target/
 
 # CodeGraph local index
 .codegraph/
 
 # Continue / editor tooling
 .continue/
+.classpath
+.project
+.settings/
+.idea/
 
 # OS files
 .DS_Store

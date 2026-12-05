@@ -5,9 +5,9 @@ Architecture** (ports and adapters). Tasks are created, read, and deleted
 through a command-line interface. Storage is SQLite by default, with an
 in-memory adapter available for experiments and tests.
 
-The only external dependency is the SQLite JDBC driver in `lib/`. There is
-still no build tool: the project is plain Java, compiled with `javac` or run
-from VS Code.
+The project is built with **Maven**. Its only external dependency, the SQLite
+JDBC driver, is declared in `pom.xml` and resolved by Maven; no JARs are
+checked into the repository.
 
 ## What it does
 
@@ -24,10 +24,11 @@ The CLI exposes the current use cases:
 Example:
 
 ```bash
-java -cp "bin:lib/*" App create "Buy milk" "2% milk"
-java -cp "bin:lib/*" App list
-java -cp "bin:lib/*" App get 3f2b1c4e-...
-java -cp "bin:lib/*" App delete 3f2b1c4e-...
+mvn clean package
+java -jar target/tasks.jar create "Buy milk" "2% milk"
+java -jar target/tasks.jar list
+java -jar target/tasks.jar get 3f2b1c4e-...
+java -jar target/tasks.jar delete 3f2b1c4e-...
 ```
 
 `get` prints `Task not found.` for an unknown id. `delete` reports an error and
@@ -47,16 +48,16 @@ Examples:
 
 ```bash
 # SQLite (default)
-java -cp "bin:lib/*" App create "Buy milk" "2% milk"
+java -jar target/tasks.jar create "Buy milk" "2% milk"
 
 # In-memory ConcurrentHashMap adapter
-TASKS_STORAGE=memory java -cp "bin:lib/*" App list
+TASKS_STORAGE=memory java -jar target/tasks.jar list
 
 # A different SQLite file
-TASKS_DB=/tmp/tasks.db java -cp "bin:lib/*" App list
+TASKS_DB=/tmp/tasks.db java -jar target/tasks.jar list
 ```
 
-On Windows, replace `bin:lib/*` with `bin;lib\*` and set variables with `set`.
+On Windows, set variables with `set`.
 
 ## Architecture
 
@@ -97,38 +98,38 @@ on nothing.**
 ## Project structure
 
 ```
+pom.xml                            Maven build and dependencies
 src/
-  App.java                         composition root (wires adapters + use cases)
-  tasks/
-    domain/
-      Task.java                    entity, validation, identity
-    application/
-      ports/in/
-        ForCreatingTasks.java
-        ForRemovingTasks.java
-        ForRetrievingTasks.java
-      ports/out/
-        ForDeletingTasks.java
-        ForSavingTasks.java
-        ForFindingTasks.java
-      usecases/
-        CreateTaskUseCase.java
-        DeleteTasksUseCase.java
-        ReadingTasksUseCase.java
-      exceptions/
-        TaskNotFound.java
-    adapters/
-      in/cli/TaskCli.java          driving adapter
-      out/persistence/
-        InMemoryTaskRepository.java driven adapter
-        SqliteTaskRepository.java   driven adapter
+  main/java/
+    App.java                       composition root (wires adapters + use cases)
+    tasks/
+      domain/
+        Task.java                  entity, validation, identity
+      application/
+        ports/in/
+          ForCreatingTasks.java
+          ForRemovingTasks.java
+          ForRetrievingTasks.java
+        ports/out/
+          ForDeletingTasks.java
+          ForSavingTasks.java
+          ForFindingTasks.java
+        usecases/
+          CreateTaskUseCase.java
+          DeleteTasksUseCase.java
+          ReadingTasksUseCase.java
         exceptions/
-          TaskPersistenceException.java
-lib/
-  sqlite-jdbc-3.54.1.0.jar         JDBC driver (runtime dependency)
-test/
-  tasks/adapters/out/persistence/
-    SqliteTaskRepositorySmokeTest.java
+          TaskNotFound.java
+      adapters/
+        in/cli/TaskCli.java        driving adapter
+        out/persistence/
+          InMemoryTaskRepository.java driven adapter
+          SqliteTaskRepository.java   driven adapter
+          exceptions/
+            TaskPersistenceException.java
+  test/java/
+    tasks/adapters/out/persistence/
+      SqliteTaskRepositorySmokeTest.java
 ```
 
 ## Domain rules
@@ -144,55 +145,42 @@ Identity is the `id`: `equals`/`hashCode` are based on it.
 
 ## Running
 
-### VS Code
-
-Open the folder and run `App` using the Java extension. Output classes go to
-`bin/` as configured in `.vscode/settings.json`, and the SQLite driver in
-`lib/` is already on the project classpath.
-
-### Command line
-
-Requires Java 17+.
+Requires JDK 17+ and Maven 3.9+.
 
 ```bash
-# compile everything into bin/
-javac -cp "lib/*" -d bin $(find src -name "*.java")
+# compile, run the tests, and build target/tasks.jar
+mvn clean package
 
-# run
-java -cp "bin:lib/*" App list
+# run the packaged CLI
+java -jar target/tasks.jar list
+
+# or run straight from the sources during development
+mvn -q exec:java -Dexec.args="list"
 ```
 
-On Windows without a bash shell, compile with:
+### VS Code
 
-```bat
-dir /s /b src\*.java > sources.txt
-javac -cp "lib\*" -d bin @sources.txt
-java -cp "bin;lib\*" App list
-```
-
-On JDK 24+, the SQLite driver may print a native-access warning. If your JDK
-supports it (JDK 22+), add `--enable-native-access=ALL-UNNAMED` to the `java`
-command to silence it.
+Open the folder and let the Java extension import the Maven project. It reads
+`pom.xml`, so sources, output folders, and dependencies are configured
+automatically.
 
 ### Tests
 
 The smoke test uses an in-memory SQLite database and does not touch `tasks.db`:
 
 ```bash
-javac -cp "bin:lib/*" -d bin-test \
-  test/tasks/adapters/out/persistence/SqliteTaskRepositorySmokeTest.java
-java -cp "bin:bin-test:lib/*" \
-  tasks.adapters.out.persistence.SqliteTaskRepositorySmokeTest
+mvn test
 ```
 
-On Windows, use `;` as the classpath separator.
+On JDK 24+, the SQLite driver may print a native-access warning. If your JDK
+supports it (JDK 22+), add `--enable-native-access=ALL-UNNAMED` to the `java`
+command to silence it.
 
 ### Windows executable
 
-`build-windows.bat` compiles the project and packages it with `jpackage` into a
-self-contained Windows application that bundles its own Java runtime, so the
-target machine does not need Java installed. The script also copies the SQLite
-driver into the packaged app and adds it to the manifest classpath.
+`build-windows.bat` runs `mvn clean package` and then packages the shaded JAR
+with `jpackage` into a self-contained Windows application that bundles its own
+Java runtime, so the target machine does not need Java installed.
 
 ```bat
 build-windows.bat
@@ -204,7 +192,7 @@ This produces:
   `runtime\` folders)
 - `dist\tasks-windows.zip` — the same folder zipped for distribution
 
-Requires a full JDK 17+ (for `javac`, `jar`, and `jpackage`).
+Requires Maven 3.9+ and a full JDK 17+ (for `jpackage`).
 
 ## Current limitations
 
@@ -212,11 +200,11 @@ Requires a full JDK 17+ (for `javac`, `jar`, and `jpackage`).
   The CLI is single-threaded, so this is sufficient for now.
 - Schema creation uses `CREATE TABLE IF NOT EXISTS`; there are no migrations.
 - Only create, read, and delete use cases exist; update is not implemented.
-- Tests are a small main-based smoke test, not a full test suite.
+- Tests cover the SQLite adapter with a small smoke test; there is no full test
+  suite yet.
 
 ## Possible next steps
 
 - Add a `ForUpdatingTasks` input port and update use case.
 - Add migrations (Flyway/Liquibase) or a versioned schema.
-- Add JUnit tests for the domain, use cases, and adapters.
-- Consider Maven or Gradle if the project grows beyond a learning exercise.
+- Add JUnit tests for the domain and use cases.
